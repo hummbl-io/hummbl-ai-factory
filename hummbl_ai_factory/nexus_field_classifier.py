@@ -20,6 +20,15 @@ import re
 import subprocess
 from pathlib import Path
 
+try:
+    from .field_profile import (
+        ENFORCEMENT_ORDER,
+        SCHEMA_VERSION,
+        project_legacy_field,
+    )
+except ImportError:  # Direct script execution.
+    from field_profile import ENFORCEMENT_ORDER, SCHEMA_VERSION, project_legacy_field
+
 
 # =============================================================================
 # CANONICAL FIELD DEFINITIONS
@@ -157,24 +166,39 @@ def is_blackfield_name(repo_path):
 
 
 def surface_kind_for_name(repo_path):
-    """Classify platform boundary separately from lifecycle field."""
+    """Classify structural surface kind separately from field-profile exposure."""
     name = Path(repo_path).name
-    if is_blackfield_name(repo_path):
-        return "blackfield"
     if name in PLATFORM_NAMES:
         return "platform"
     if name in PLATFORM_CANDIDATE_NAMES:
         return "platform_candidate"
     if _matches_any(LANE_ARTIFACT_PATTERNS, name):
         return "lane_artifact"
-    return "primitive_or_repo"
+    return "operational_surface"
 
 
 def redacted_blackfield_result():
     return {
+        "field_profile_version": SCHEMA_VERSION,
+        "field_profile": {
+            "lifecycle": "green",
+            "exposure": "black",
+            "hosting": "local",
+            "criticality": "standard",
+        },
         "field": "blackfield",
-        "surface_kind": "blackfield",
+        "legacy_field_authoritative": False,
+        "surface_kind": "operational_surface",
         "confidence": 1.0,
+        "profile_confidence": {"lifecycle": 0.0, "exposure": 1.0, "hosting": 0.0, "criticality": 0.0},
+        "profile_signals": {
+            "lifecycle": ["Unresolved; compatibility filler only"],
+            "exposure": ["Blackfield denylist match; content not scanned"],
+            "hosting": ["Unresolved; compatibility filler only"],
+            "criticality": ["Unresolved; compatibility filler only"],
+        },
+        "unresolved_coordinates": ["lifecycle", "hosting", "criticality"],
+        "enforcement_order": list(ENFORCEMENT_ORDER),
         "rationale": ["Blackfield denylist match; content not scanned"],
         "scores": {"blackfield": 100},
         "name": "[redacted-blackfield]",
@@ -497,6 +521,84 @@ HEURISTICS = [
 ]
 
 
+def _field_profile_from_scores(scores, all_signals, files, readme_content):
+    """Build independent profile coordinates from heuristic evidence."""
+    lifecycle_candidates = {
+        "yellow": scores.get("yellowfield", 0),
+        "grey": scores.get("greyfield", 0),
+        "brown": scores.get("brownfield", 0),
+        "green": scores.get("greenfield", 0),
+    }
+    if lifecycle_candidates["yellow"] >= 80:
+        lifecycle = "yellow"
+        lifecycle_source = "yellowfield"
+    elif lifecycle_candidates["grey"] >= 60:
+        lifecycle = "grey"
+        lifecycle_source = "greyfield"
+    elif lifecycle_candidates["brown"] >= 50:
+        lifecycle = "brown"
+        lifecycle_source = "brownfield"
+    else:
+        lifecycle = "green"
+        lifecycle_source = "greenfield"
+
+    if scores.get("blackfield", 0) >= 90:
+        exposure = "black"
+        exposure_source = "blackfield"
+    elif scores.get("whitefield", 0) >= 50:
+        exposure = "white"
+        exposure_source = "whitefield"
+    else:
+        exposure = "internal"
+        exposure_source = None
+
+    lowered_files = {item.lower().replace("\\", "/") for item in files}
+    lowered_readme = readme_content.lower()
+    explicit_hybrid = (
+        "hybrid_hosting.md" in lowered_files
+        or "hosting: hybrid" in lowered_readme
+        or "hybrid hosting" in lowered_readme
+    )
+    if explicit_hybrid:
+        hosting = "hybrid"
+        hosting_source = None
+    elif scores.get("bluefield", 0) >= 40:
+        hosting = "blue"
+        hosting_source = "bluefield"
+    else:
+        hosting = "local"
+        hosting_source = None
+
+    if scores.get("redfield", 0) >= 85:
+        criticality = "red"
+        criticality_source = "redfield"
+    else:
+        criticality = "standard"
+        criticality_source = None
+
+    profile = {
+        "lifecycle": lifecycle,
+        "exposure": exposure,
+        "hosting": hosting,
+        "criticality": criticality,
+    }
+
+    lifecycle_total = sum(lifecycle_candidates.values())
+    confidence = {
+        "lifecycle": round(lifecycle_candidates[lifecycle] / lifecycle_total, 3) if lifecycle_total else 0.2,
+        "exposure": round(scores.get(exposure_source, 0) / max(sum(scores.get(k, 0) for k in ("blackfield", "whitefield")), 1), 3) if exposure_source else 0.3,
+        "hosting": 1.0 if explicit_hybrid else (round(scores.get(hosting_source, 0) / max(scores.get("bluefield", 0), 1), 3) if hosting_source else 0.3),
+        "criticality": 1.0 if criticality_source else 0.3,
+    }
+    signals = {
+        "lifecycle": list(all_signals.get(lifecycle_source, [])) or ["Lifecycle default requires review"],
+        "exposure": list(all_signals.get(exposure_source, [])) if exposure_source else ["No public or off-limits marker; internal requires review"],
+        "hosting": (["Explicit hybrid hosting marker"] if explicit_hybrid else list(all_signals.get(hosting_source, []))) if hosting_source or explicit_hybrid else ["No external-hosting marker; local requires review"],
+        "criticality": list(all_signals.get(criticality_source, [])) if criticality_source else ["No safety-critical marker; standard requires review"],
+    }
+    return profile, confidence, signals
+
+
 def classify_repo(repo_path):
     """
     Classify a single repo.
@@ -511,7 +613,22 @@ def classify_repo(repo_path):
     if not path.exists():
         return {"field": "unknown", "confidence": 0.0, "rationale": ["Path does not exist"], "scores": {}}
 
-    if is_blackfield_name(path):
+    if is_blackfield_name(path) or (path / "BLACKFIELD.md").is_file():
+        return redacted_blackfield_result()
+
+    # Remote-only privacy evidence must be checked before content traversal.
+    remote = None
+    try:
+        result = subprocess.run(
+            ["git", "-C", str(path), "remote", "get-url", "origin"],
+            capture_output=True, text=True, timeout=5
+        )
+        if result.returncode == 0:
+            remote = result.stdout.strip()
+    except Exception:
+        pass
+    black_score, _ = heuristic_blackfield(str(path), [], "", remote)
+    if black_score >= 90:
         return redacted_blackfield_result()
 
     # Gather metadata
@@ -539,18 +656,6 @@ def classify_repo(repo_path):
                 pass
             break
 
-    # Git remote
-    remote = None
-    try:
-        result = subprocess.run(
-            ["git", "-C", str(path), "remote", "get-url", "origin"],
-            capture_output=True, text=True, timeout=5
-        )
-        if result.returncode == 0:
-            remote = result.stdout.strip()
-    except Exception:
-        pass
-
     # Run all heuristics
     scores = {}
     all_signals = {}
@@ -559,53 +664,34 @@ def classify_repo(repo_path):
         scores[field_name] = score
         all_signals[field_name] = signals
 
-    # Determine winner
+    # Derive independent coordinates. The old winning color is display-only.
     if not scores:
         return {"field": "unknown", "confidence": 0.0, "rationale": ["No scores computed"], "scores": {}}
 
-    max_score = max(scores.values())
-    if max_score == 0:
-        # Default: greyfield for mixed, greenfield for new-looking
-        try:
-            has_agents = "AGENTS.md" in [f.name for f in path.iterdir()]
-        except (PermissionError, OSError):
-            has_agents = False
-        if has_agents:
-            return {
-                "field": "greenfield",
-                "confidence": 0.3,
-                "rationale": ["Default classification: new repo with AGENTS.md"],
-                "scores": scores,
-            }
-        return {
-            "field": "greyfield",
-            "confidence": 0.2,
-            "rationale": ["Default classification: indeterminate, likely hybrid"],
-            "scores": scores,
-        }
-
-    # Find all fields with max score
-    winners = [f for f, s in scores.items() if s == max_score]
-    winner = winners[0]
-
-    # Confidence: normalize against sum of all scores
-    total = sum(scores.values())
-    confidence = max_score / total if total > 0 else 0.0
-
-    # Build rationale from winner's signals + runner-up context
-    rationale = all_signals.get(winner, [])
-    if len(winners) > 1:
-        rationale.append(f"Tie detected with: {', '.join(winners[1:])}")
-
-    # Add context if another field is close
-    for field, score in scores.items():
-        if field != winner and score > max_score * 0.7:
-            rationale.append(f"Close runner-up: {field} (score: {score})")
+    profile, profile_confidence, profile_signals = _field_profile_from_scores(
+        scores, all_signals, files, readme_content
+    )
+    if profile["exposure"] == "black":
+        return redacted_blackfield_result()
+    legacy_field = project_legacy_field(profile)
+    projection_coordinate = {
+        "blackfield": "exposure", "yellowfield": "lifecycle", "redfield": "criticality",
+        "bluefield": "hosting", "whitefield": "exposure", "greenfield": "lifecycle",
+        "brownfield": "lifecycle", "greyfield": "lifecycle",
+    }[legacy_field]
+    rationale = list(profile_signals[projection_coordinate])
+    confidence = profile_confidence[projection_coordinate]
 
     return {
-        "field": winner,
+        "field_profile_version": SCHEMA_VERSION,
+        "field_profile": profile,
+        "field": legacy_field,
+        "legacy_field_authoritative": False,
         "surface_kind": surface_kind_for_name(path),
         "confidence": round(confidence, 3),
+        "profile_confidence": profile_confidence,
+        "profile_signals": profile_signals,
+        "enforcement_order": list(ENFORCEMENT_ORDER),
         "rationale": rationale,
         "scores": scores,
         "name": path.name,

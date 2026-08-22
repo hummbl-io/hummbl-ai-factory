@@ -8,6 +8,7 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 
@@ -138,7 +139,9 @@ class TestClassifyRepo(unittest.TestCase):
             self.assertEqual(result["field"], "blackfield")
             self.assertEqual(result["name"], "[redacted-blackfield]")
             self.assertEqual(result["path"], "[redacted]")
-            self.assertEqual(result["surface_kind"], "blackfield")
+            self.assertEqual(result["field_profile"]["exposure"], "black")
+            self.assertFalse(result["legacy_field_authoritative"])
+            self.assertEqual(result["surface_kind"], "operational_surface")
 
     def test_classify_greenfield_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -150,8 +153,48 @@ class TestClassifyRepo(unittest.TestCase):
                 f.write("# main\n")
             result = classify_repo(tmp)
             self.assertEqual(result["field"], "greenfield")
-            self.assertEqual(result["surface_kind"], "primitive_or_repo")
+            self.assertEqual(result["field_profile"]["lifecycle"], "green")
+            self.assertEqual(result["surface_kind"], "operational_surface")
             self.assertGreater(result["confidence"], 0)
+
+    def test_profile_preserves_coexisting_hosting_and_criticality(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            os.makedirs(os.path.join(tmp, ".git"))
+            with open(os.path.join(tmp, "README.md"), "w") as f:
+                f.write("# Service\nSafety-critical deployment to AWS cloud.\n")
+            with open(os.path.join(tmp, "AGENTS.md"), "w") as f:
+                f.write("# AGENTS.md\n")
+            os.makedirs(os.path.join(tmp, "terraform"))
+            with open(os.path.join(tmp, "terraform", "main.tf"), "w") as f:
+                f.write("# external runtime\n")
+            with open(os.path.join(tmp, "SAFETY_INVARIANTS.md"), "w") as f:
+                f.write("# Safety invariants\n")
+            result = classify_repo(tmp)
+            self.assertEqual(result["field_profile"]["hosting"], "blue")
+            self.assertEqual(result["field_profile"]["criticality"], "red")
+            self.assertEqual(result["field"], "redfield")
+
+    def test_root_blackfield_marker_redacts_before_classification(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            with open(os.path.join(tmp, "BLACKFIELD.md"), "w") as f:
+                f.write("off limits\n")
+            result = classify_repo(tmp)
+            self.assertEqual(result["field_profile"]["exposure"], "black")
+            self.assertEqual(result["path"], "[redacted]")
+
+    def test_personal_remote_denies_before_content_traversal(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            subprocess = __import__("subprocess")
+            subprocess.run(["git", "init"], cwd=tmp, capture_output=True)
+            subprocess.run(
+                ["git", "remote", "add", "origin", "https://github.com/reubenbowlby/private.git"],
+                cwd=tmp,
+                capture_output=True,
+            )
+            with mock.patch("pathlib.Path.rglob", side_effect=AssertionError("content traversal occurred")):
+                result = classify_repo(tmp)
+            self.assertEqual(result["field_profile"]["exposure"], "black")
+            self.assertEqual(result["remote"], None)
 
     def test_classify_yellowfield_repo(self):
         with tempfile.TemporaryDirectory() as tmp:
@@ -193,6 +236,9 @@ class TestSurfaceKind(unittest.TestCase):
 
     def test_lane_artifact(self):
         self.assertEqual(surface_kind_for_name("/tmp/hummbl-production-site-audit"), "lane_artifact")
+
+    def test_blackfield_is_not_a_surface_kind(self):
+        self.assertEqual(surface_kind_for_name("/tmp/job-search-2026"), "operational_surface")
 
 
 if __name__ == "__main__":

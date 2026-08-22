@@ -1,21 +1,22 @@
 # hummbl-ai-factory
 
-AI Factory simulation queue, scheduler, worker, and field routing — stdlib-only Python 3.11+.
+AI Factory simulation queue, scheduler, worker, and field-profile routing — stdlib-only Python 3.11+.
 
 ## Overview
 
-Eight service modules recovered from the archived `founder-mode` repository:
+Recovered service modules plus the field-profile v2 compatibility layer:
 
-| Module | Lines | Description |
-|--------|-------|-------------|
-| `ai_factory_queue.py` | 415 | Job queue with dataclasses, JSON persistence, schema validation |
-| `ai_factory_scheduler.py` | 318 | File-backed scheduler with admission/closeout API |
-| `ai_factory_worker.py` | 282 | Worker process with threading and heartbeat |
-| `ai_factory_executors.py` | 219 | Executor protocol pattern and artifact stub executor |
-| `extraction_router.py` | 606 | Field extraction router with CLI |
-| `free_intelligence_router.py` | 1597 | Free-tier model router (largest module) |
-| `nexus_field_classifier.py` | 626 | Field classification for nexus (greenfield/brownfield/bluefield/blackfield) |
-| `greenfield_repo_template.py` | 243 | Repo template generator |
+| Module | Description |
+|--------|-------------|
+| `ai_factory_queue.py` | Job queue with dataclasses, JSON persistence, schema validation |
+| `ai_factory_scheduler.py` | File-backed scheduler with admission/closeout API |
+| `ai_factory_worker.py` | Worker process with threading and heartbeat |
+| `ai_factory_executors.py` | Executor protocol pattern and artifact stub executor |
+| `extraction_router.py` | Field-profile extraction router with CLI |
+| `free_intelligence_router.py` | Free-tier model router |
+| `field_profile.py` | Field-profile v2 validation, precedence, projection, and legacy translation |
+| `nexus_field_classifier.py` | Per-coordinate field-profile classification with redacted off-limits handling |
+| `greenfield_repo_template.py` | Profile-required repository template and cohort gate |
 
 ## Provenance
 
@@ -36,11 +37,13 @@ python hummbl_ai_factory/extraction_router.py route \
   --primitive-type cognitive_governance_service \
   --maturity beta
 
-# Classify a repo's field
+# Classify a repo's field profile
 python hummbl_ai_factory/nexus_field_classifier.py classify --path /path/to/repo
 
-# Generate a greenfield repo template
-python hummbl_ai_factory/greenfield_repo_template.py generate --name my-project
+# Generate a repository from an explicit field profile
+python hummbl_ai_factory/greenfield_repo_template.py create --name my-project \
+  --domain experimental --sensitivity Base120 --lifecycle green \
+  --exposure internal --hosting local --criticality standard
 ```
 
 ## Testing
@@ -49,7 +52,7 @@ python hummbl_ai_factory/greenfield_repo_template.py generate --name my-project
 pytest hummbl_ai_factory/tests/ -v
 ```
 
-4 of 8 service files have test files. 6 of 8 have inline `__main__` self-test blocks.
+The field-profile contract, classifier, router, and template gates are covered by the package test suite.
 
 ## License
 

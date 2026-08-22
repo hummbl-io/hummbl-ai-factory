@@ -26,12 +26,33 @@ import sys
 import time
 from pathlib import Path
 
-# Optional: auto-classify via nexus_field_classifier when available
 try:
-    from nexus_field_classifier import classify_repo as _classify_repo
+    from .field_profile import (
+        SCHEMA_VERSION,
+        active_constraints,
+        profile_from_legacy,
+        project_legacy_field,
+        validate_field_profile,
+    )
+except ImportError:  # Direct script execution.
+    from field_profile import (
+        SCHEMA_VERSION,
+        active_constraints,
+        profile_from_legacy,
+        project_legacy_field,
+        validate_field_profile,
+    )
+
+# Optional: auto-classify when available.
+try:
+    from .nexus_field_classifier import classify_repo as _classify_repo
     _HAS_CLASSIFIER = True
 except ImportError:
-    _HAS_CLASSIFIER = False
+    try:
+        from nexus_field_classifier import classify_repo as _classify_repo
+        _HAS_CLASSIFIER = True
+    except ImportError:
+        _HAS_CLASSIFIER = False
 
 
 # =============================================================================
@@ -140,9 +161,9 @@ SURFACE_KIND_CONFIG = {
         "notes": "Branch-lane clone, patch repo, audit repo, mirror, canary, or worktree artifact.",
         "constraint": "Do not promote to platform without explicit operator promotion.",
     },
-    "blackfield": {
-        "notes": "Personal/off-limits surface.",
-        "constraint": "No extraction, indexing, or reporting beyond redacted counts.",
+    "operational_surface": {
+        "notes": "Repository or operating surface without a more specific structural kind.",
+        "constraint": "Apply repository-local governance and declared profile controls.",
     },
     "primitive_or_repo": {
         "notes": "No explicit platform classification supplied.",
@@ -310,16 +331,17 @@ def route_extraction(
     source_repo,
     files=None,
     field_type="greenfield",
-    surface_kind="primitive_or_repo",
+    surface_kind="operational_surface",
+    field_profile=None,
 ):
     """
     Determine target host(s) for an extraction.
 
     Args:
-      field_type: One of greenfield, brownfield, yellowfield, redfield, blackfield,
-                  whitefield, bluefield, greyfield (per FIELD_TAXONOMY_DOCTRINE)
-      surface_kind: One of platform, platform_candidate, primitive, lane_artifact,
-                    blackfield, primitive_or_repo.
+      field_profile: Explicit four-coordinate v2 input when supplied.
+      field_type: Deprecated v1 compatibility value. It never authorizes action.
+      surface_kind: Structural kind. Legacy blackfield input is translated to
+                    exposure:black and returned as operational_surface.
 
     Returns: {
       "target_hosts": [str],
@@ -329,6 +351,73 @@ def route_extraction(
       "field_constraints": [str],
     }
     """
+    compatibility_notes = []
+    profile_source = "explicit"
+    legacy_surface_black = surface_kind == "blackfield"
+    if surface_kind == "primitive_or_repo":
+        surface_kind = "operational_surface"
+        compatibility_notes.append(
+            "Legacy surface_kind:primitive_or_repo normalized to operational_surface."
+        )
+    if legacy_surface_black:
+        surface_kind = "operational_surface"
+        compatibility_notes.append(
+            "Legacy surface_kind:blackfield translated to exposure:black; structural kind normalized."
+        )
+    if field_profile is None:
+        profile_source = "legacy_compatibility"
+        if legacy_surface_black:
+            field_type = "blackfield"
+        try:
+            translation = profile_from_legacy(field_type)
+        except ValueError as exc:
+            return {
+                "target_hosts": [],
+                "ship_required": False,
+                "violations": [f"INVALID LEGACY FIELD: {exc}"],
+                "rationale": "No routing performed.",
+                "field_constraints": [],
+                "surface_kind": surface_kind,
+                "surface_constraints": [],
+                "field_profile_version": SCHEMA_VERSION,
+                "field_profile": None,
+                "field_profile_source": profile_source,
+            }
+        field_profile = translation.field_profile
+        compatibility_notes.append(
+            "Legacy field is non-authoritative; unresolved coordinates: "
+            + ", ".join(translation.unresolved)
+        )
+    else:
+        field_profile = dict(field_profile)
+        if legacy_surface_black:
+            field_profile["exposure"] = "black"
+
+    profile_errors = validate_field_profile(field_profile)
+    if profile_errors:
+        return {
+            "target_hosts": [],
+            "ship_required": False,
+            "violations": [f"INVALID FIELD PROFILE: {message}" for message in profile_errors],
+            "rationale": "No routing performed.",
+            "field_constraints": [],
+            "surface_kind": surface_kind,
+            "surface_constraints": [],
+            "field_profile_version": SCHEMA_VERSION,
+            "field_profile": field_profile,
+            "field_profile_source": profile_source,
+        }
+
+    legacy_projection = project_legacy_field(field_profile)
+    profile_context = {
+        "field_profile_version": SCHEMA_VERSION,
+        "field_profile": field_profile,
+        "field_profile_source": profile_source,
+        "legacy_projection": {"value": legacy_projection, "authoritative": False},
+        "active_constraints": active_constraints(field_profile),
+        "compatibility_notes": compatibility_notes,
+    }
+
     # Find matching routing rule
     rule = None
     for r in ROUTING_RULES:
@@ -341,37 +430,46 @@ def route_extraction(
     surface_config = SURFACE_KIND_CONFIG.get(surface_kind, SURFACE_KIND_CONFIG["primitive_or_repo"])
     surface_constraints = [f"SURFACE_KIND {surface_kind}: {surface_config['constraint']}"]
 
-    if field_type == "blackfield" or surface_kind == "blackfield":
+    if field_profile["exposure"] == "black":
         return {
             "target_hosts": [],
             "ship_required": False,
             "violations": ["BLACKFIELD: Personal repos are off-limits. Zero agent access."],
-            "rationale": f"{source_repo} is blackfield (personal). Privacy is absolute.",
+            "rationale": "Source has exposure:black. Privacy is absolute.",
             "field_constraints": ["forbidden: blackfield material never touched by agents"],
             "surface_kind": surface_kind,
             "surface_constraints": surface_constraints,
+            **profile_context,
         }
 
-    if field_type == "yellowfield":
+    if field_profile["lifecycle"] == "yellow":
         return {
             "target_hosts": [],
             "ship_required": False,
             "violations": ["YELLOWFIELD: Deprecated repos are terminal. No extraction permitted."],
-            "rationale": f"{source_repo} is yellowfield (deprecated). Dead material is compost, not food.",
+            "rationale": f"{source_repo} has lifecycle:yellow and is terminal.",
             "field_constraints": ["forbidden: yellowfield material never extracted"],
             "surface_kind": surface_kind,
             "surface_constraints": surface_constraints,
+            **profile_context,
         }
 
     # Maturity check
     if MATURITY_ORDER.get(maturity, 0) < MATURITY_ORDER.get(rule["maturity_min"], 0):
+        safety_constraints = []
+        if field_profile["criticality"] == "red":
+            safety_constraints.append(
+                "REDFIELD: Safety gate remains active; operator approval is required."
+            )
         return {
             "target_hosts": ["founder-mode"],
-            "ship_required": False,
+            "ship_required": field_profile["criticality"] == "red",
             "violations": [f"Maturity {maturity} below minimum {rule['maturity_min']} for {primitive_type}"],
             "rationale": f"Primitive too immature for external extraction. Route to founder-mode ONLY.",
+            "field_constraints": safety_constraints,
             "surface_kind": surface_kind,
             "surface_constraints": surface_constraints,
+            **profile_context,
         }
 
     # Sensitivity must be allowed by every target in a multi-target route.
@@ -391,6 +489,7 @@ def route_extraction(
             "rationale": f"{sensitivity} material restricted to founder-mode. Operator ship receipt required.",
             "surface_kind": surface_kind,
             "surface_constraints": surface_constraints,
+            **profile_context,
         }
 
     # Metastasis check
@@ -408,9 +507,9 @@ def route_extraction(
 
     # Field-type routing constraints (FIELD_TAXONOMY_DOCTRINE)
     field_constraints = []
-    field_config = FIELD_TYPE_CONFIG.get(field_type, FIELD_TYPE_CONFIG["greenfield"])
+    field_config = FIELD_TYPE_CONFIG.get(legacy_projection, FIELD_TYPE_CONFIG["greenfield"])
 
-    if field_type == "redfield":
+    if field_profile["criticality"] == "red":
         if primitive_type not in ["bus_protocol", "ci_workflow", "guardrail_rule"]:
             field_constraints.append(
                 "REDFIELD: Only patterns/configs may be extracted (bus_protocol, ci_workflow, guardrail_rule). "
@@ -424,25 +523,27 @@ def route_extraction(
     else:
         rule_targets = rule["targets"]
 
-    if field_type == "brownfield":
+    if field_profile["lifecycle"] == "brown":
         field_constraints.append(
             "BROWNFIELD: Primitive extraction only. Compatibility bridge required. "
             "Verify no downstream consumers broken before removal."
         )
 
-    if field_type == "bluefield":
+    if field_profile["hosting"] in {"blue", "hybrid"}:
         field_constraints.append(
-            "BLUEFIELD: Patterns/configs only. Never extract customer data. "
+            f"HOSTING {field_profile['hosting'].upper()}: Patterns/configs only. Never extract customer data. "
             "Egress guard approval required."
         )
+        if primitive_type not in ["bus_protocol", "ci_workflow", "guardrail_rule", "bridge_implementation"]:
+            rule_targets = ["founder-mode"]
 
-    if field_type == "greyfield":
+    if field_profile["lifecycle"] == "grey":
         field_constraints.append(
             "GREYFIELD: Greenfield zone extracts freely. Brownfield zone requires compatibility review. "
             "Ensure files are in greenfield zone (check # ZONE: greenfield header)."
         )
 
-    if field_type == "whitefield":
+    if field_profile["exposure"] == "white":
         field_constraints.append(
             "WHITEFIELD: Public extraction target. Ensure no internal jargon or secrets in extracted material."
         )
@@ -451,10 +552,11 @@ def route_extraction(
         "target_hosts": rule_targets,
         "ship_required": rule["ship_required"] or field_config["receipt_required"],
         "violations": violations,
-        "rationale": f"{primitive_type} [{maturity}, {sensitivity}, {field_type}] from {source_repo} -> {rule_targets}",
+        "rationale": f"{primitive_type} [{maturity}, {sensitivity}, {legacy_projection} compatibility projection] from {source_repo} -> {rule_targets}",
         "field_constraints": field_constraints,
         "surface_kind": surface_kind,
         "surface_constraints": surface_constraints,
+        **profile_context,
     }
 
 
@@ -519,7 +621,8 @@ def scan_local_repos(base_path="C:/Users/Owner/PROJECTS"):
             continue
         if _HAS_CLASSIFIER:
             classification = _classify_repo(str(item))
-            if classification.get("field") == "blackfield":
+            profile = classification.get("field_profile") or {}
+            if profile.get("exposure") == "black":
                 inventory.append({
                     "name": "[redacted-blackfield]",
                     "path": "[redacted]",
@@ -527,7 +630,8 @@ def scan_local_repos(base_path="C:/Users/Owner/PROJECTS"):
                     "remote": None,
                     "is_git_tracked": None,
                     "field": "blackfield",
-                    "surface_kind": "blackfield",
+                    "field_profile": profile,
+                    "surface_kind": "operational_surface",
                 })
                 continue
         git_dir = item / ".git"
@@ -578,10 +682,15 @@ def main():
     route_parser.add_argument("--field-type", default="greenfield",
                               choices=["greenfield", "brownfield", "yellowfield", "redfield",
                                        "blackfield", "whitefield", "bluefield", "greyfield"],
-                              help="Field taxonomy per FIELD_TAXONOMY_DOCTRINE_2026-06-18")
-    route_parser.add_argument("--surface-kind", default="primitive_or_repo",
+                              help="Deprecated v1 compatibility projection; never an authorization basis")
+    route_parser.add_argument("--lifecycle", choices=["green", "brown", "grey", "yellow"])
+    route_parser.add_argument("--exposure", choices=["black", "internal", "white"])
+    route_parser.add_argument("--hosting", choices=["local", "blue", "hybrid"])
+    route_parser.add_argument("--criticality", choices=["standard", "red"])
+    route_parser.add_argument("--surface-kind", default="operational_surface",
                               choices=["platform", "platform_candidate", "primitive",
-                                       "lane_artifact", "blackfield", "primitive_or_repo"],
+                                       "lane_artifact", "operational_surface", "blackfield",
+                                       "primitive_or_repo"],
                               help="Platform/primitive boundary classification")
     route_parser.add_argument("--auto-classify", action="store_true",
                               help="Auto-detect field type from source repo metadata using nexus_field_classifier")
@@ -606,6 +715,17 @@ def main():
     if args.command == "route":
         field_type = args.field_type
         surface_kind = args.surface_kind
+        coordinates = [args.lifecycle, args.exposure, args.hosting, args.criticality]
+        if any(value is not None for value in coordinates) and not all(value is not None for value in coordinates):
+            parser.error("--lifecycle, --exposure, --hosting, and --criticality must be supplied together")
+        field_profile = None
+        if all(value is not None for value in coordinates):
+            field_profile = {
+                "lifecycle": args.lifecycle,
+                "exposure": args.exposure,
+                "hosting": args.hosting,
+                "criticality": args.criticality,
+            }
         auto_classify_note = None
 
         if args.auto_classify:
@@ -615,6 +735,7 @@ def main():
                     classification = _classify_repo(repo_path)
                     detected = classification.get("field", args.field_type)
                     field_type = detected
+                    field_profile = classification.get("field_profile")
                     surface_kind = classification.get("surface_kind", surface_kind)
                     auto_classify_note = (
                         f"Auto-classified as {detected}, surface_kind={surface_kind} "
@@ -633,6 +754,7 @@ def main():
             files=args.files,
             field_type=field_type,
             surface_kind=surface_kind,
+            field_profile=field_profile,
         )
 
         if auto_classify_note:
