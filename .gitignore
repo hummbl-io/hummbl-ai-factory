@@ -12,3 +12,16 @@ build/
 .pytest_cache/
 .ruff_cache/
 _state/
+
+# Secrets — never commit credentials
+.env
+.env.local
+.env.*.local
+*.pem
+*.key
+*.p12
+*.pfx
+credentials
+credentials.json
+*.keystore
+*.jks
