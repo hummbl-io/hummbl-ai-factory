@@ -1,0 +1,32 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hummbl.io/schemas/ai-factory/write-lease-v0.schema.json",
+  "title": "AI Factory Write Lease",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "lease_id",
+    "repo",
+    "branch",
+    "worktree",
+    "job_id",
+    "owner",
+    "granted_at",
+    "expires_at",
+    "status"
+  ],
+  "properties": {
+    "schema_version": { "const": "ai_factory.write_lease.v0" },
+    "lease_id": { "type": "string", "pattern": "^lease_[a-z0-9][a-z0-9_-]{7,63}$" },
+    "repo": { "type": "string", "minLength": 1 },
+    "branch": { "type": "string", "minLength": 1 },
+    "worktree": { "type": "string", "minLength": 1 },
+    "job_id": { "type": "string", "pattern": "^sim_[a-z0-9][a-z0-9_-]{7,63}$" },
+    "owner": { "type": "string", "minLength": 1 },
+    "granted_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "expires_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "status": { "enum": ["active", "released", "expired", "revoked"] },
+    "release_reason": { "type": ["string", "null"] }
+  }
+}
