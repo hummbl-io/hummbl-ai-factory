@@ -15,3 +15,5 @@ jobs:
           python-version: "3.11"
       - name: Test
         run: python -m pytest tests -q
+        env:
+          PYTHONPATH: .

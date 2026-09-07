@@ -18,3 +18,4 @@ include = ["hummbl_ai_factory*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["."]
