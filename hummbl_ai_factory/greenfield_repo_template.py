@@ -6,7 +6,7 @@ Usage:
   python greenfield_repo_template.py list-templates
 
 Creates:
-  - Repo directory under C:/Users/Owner/PROJECTS/
+  - Repo directory under HUMMBL_PROJECTS_DIR (default ~/PROJECTS)
   - .git init
   - README.md with greenfield rules
   - AGENTS.md with machine-local conventions
@@ -24,7 +24,7 @@ import os
 import subprocess
 from pathlib import Path
 
-GREENFIELD_BASE = "C:/Users/Owner/PROJECTS"
+from hummbl_ai_factory.paths import projects_root
 
 TEMPLATES = {
     "cognitive_governance": {
@@ -146,7 +146,7 @@ AGENTS_TEMPLATE = """# AGENTS.md — {name}
 ## Repo Identity
 
 - **Name**: {name}
-- **Path**: C:/Users/Owner/PROJECTS/{name}
+- **Path**: {base}/{name}
 - **Domain**: {domain}
 - **Sensitivity**: {sensitivity}
 - **Scavenging Targets**: {targets}
@@ -212,7 +212,7 @@ build/
 def create_repo(name, domain, sensitivity, description=None):
     """Create a new greenfield repo with proper structure."""
     template = TEMPLATES.get(domain, TEMPLATES["experimental"])
-    repo_path = Path(GREENFIELD_BASE) / name
+    repo_path = projects_root() / name
     
     if repo_path.exists():
         return {"error": f"Repo already exists: {repo_path}"}
@@ -233,12 +233,14 @@ def create_repo(name, domain, sensitivity, description=None):
     
     readme = README_TEMPLATE.format(
         name=name, date=date, domain=domain, sensitivity=sensitivity,
-        targets=targets, description=description or template["description"]
+        targets=targets, description=description or template["description"],
+        base=str(projects_root()),
     )
     (repo_path / "README.md").write_text(readme, encoding="utf-8")
     
     agents = AGENTS_TEMPLATE.format(
-        name=name, domain=domain, sensitivity=sensitivity, targets=targets
+        name=name, domain=domain, sensitivity=sensitivity, targets=targets,
+        base=str(projects_root()),
     )
     (repo_path / "AGENTS.md").write_text(agents, encoding="utf-8")
     
@@ -249,8 +251,12 @@ def create_repo(name, domain, sensitivity, description=None):
     
     # Initial commit
     subprocess.run(["git", "add", "."], cwd=repo_path, check=True, capture_output=True)
-    subprocess.run(["git", "commit", "-m", f"chore: greenfield init {name}\n\nDomain: {domain}\nSensitivity: {sensitivity}\nTargets: {targets}\n\nGenerated with extraction_router.py greenfield template."],
-                   cwd=repo_path, check=True, capture_output=True)
+    subprocess.run(
+        ["git", "commit", "-m", f"chore: greenfield init {name}\n\nDomain: {domain}\nSensitivity: {sensitivity}\nTargets: {targets}\n"],
+        cwd=repo_path,
+        check=True,
+        capture_output=True,
+    )
     
     return {
         "name": name,

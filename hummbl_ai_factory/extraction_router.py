@@ -10,9 +10,8 @@ Determines where extracted primitives should be scavenge-routed based on:
   - target_host (where it should go)
 
 Usage:
-  python extraction_router.py route --source-repo founder-mode --primitive-type cognitive_governance_service --maturity beta --files src/primitives/governance.py
-  python extraction_router.py validate --receipt receipts/extraction_001.json
-  python extraction_router.py scan --path C:/Users/Owner/PROJECTS/ --output inventory.json
+  python -m hummbl_ai_factory extract route --source-repo founder-mode --primitive-type cognitive_governance_service --maturity beta
+  python -m hummbl_ai_factory extract scan --path $HUMMBL_PROJECTS_DIR --output inventory.json
 
 All stdlib-only. No external dependencies.
 """
@@ -25,6 +24,8 @@ import subprocess
 import sys
 import time
 from pathlib import Path
+
+from hummbl_ai_factory.paths import agents_root, projects_root
 
 # Optional: auto-classify via nexus_field_classifier when available
 try:
@@ -40,7 +41,7 @@ except ImportError:
 
 CANONICAL_HOSTS = {
     "hummbl-governance": {
-        "path": "C:/Users/Owner/PROJECTS/hummbl-governance",
+        "relpath": "hummbl-governance",
         "remote": "https://anvil.tail0ff7b3.ts.net/HUMMBL/hummbl-governance.git",
         "surface": "PyPI package + Gitea source",
         "weight": 0.30,
@@ -48,7 +49,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120", "Domain120"],
     },
     "founder-mode": {
-        "path": "C:/Users/Owner/PROJECTS/founder-mode",
+        "relpath": "founder-mode",
         "remote": "https://anvil.tail0ff7b3.ts.net/HUMMBL/founder-mode.git",
         "surface": "Internal fleet doctrine + docs",
         "weight": 0.15,
@@ -56,15 +57,15 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120", "Domain120", "BaseN"],
     },
     "ownward-app": {
-        "path": "C:/Users/Owner/PROJECTS/ownward-app",
+        "relpath": "ownward-app",
         "remote": "https://anvil.tail0ff7b3.ts.net/Ownward/ownward-app.git",
         "surface": "Consumer voice app",
         "weight": 0.25,
         "lambda_threshold": 0.5,
-        "sensitivity_allowed": ["Base120"],  # BaseN only with operator ship
+        "sensitivity_allowed": ["Base120"],
     },
     "hummbl-starter-kit": {
-        "path": "C:/Users/Owner/PROJECTS/hummbl-starter-kit",
+        "relpath": "hummbl-starter-kit",
         "remote": "https://anvil.tail0ff7b3.ts.net/HUMMBL/hummbl-starter-kit.git",
         "surface": "Onboarding templates + methodology cards",
         "weight": 0.05,
@@ -72,7 +73,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
     "unified-frameworks": {
-        "path": "C:/Users/Owner/PROJECTS/unified-frameworks",
+        "relpath": "unified-frameworks",
         "remote": "https://github.com/hummbl-dev/unified-frameworks.git",
         "surface": "Corpus schemas + packet formats + protocols",
         "weight": 0.20,
@@ -80,7 +81,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
     "hummbl-kernel-factory": {
-        "path": "C:/Users/Owner/PROJECTS/hummbl-kernel-factory",
+        "relpath": "hummbl-kernel-factory",
         "remote": "https://github.com/hummbl-dev/hummbl-kernel-factory.git",
         "surface": "Meta-kernel generator templates",
         "weight": 0.10,
@@ -88,7 +89,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
     "hummbl-bus": {
-        "path": "C:/Users/Owner/PROJECTS/hummbl-bus",
+        "relpath": "hummbl-bus",
         "remote": "https://anvil.tail0ff7b3.ts.net/HUMMBL/hummbl-bus.git",
         "surface": "Bus protocol spec + bridge implementations",
         "weight": 0.10,
@@ -96,7 +97,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
     "hummbl-research": {
-        "path": "C:/Users/Owner/PROJECTS/hummbl-research",
+        "relpath": "hummbl-research",
         "remote": "https://github.com/hummbl-dev/hummbl-research.git",
         "surface": "Academic papers + publications",
         "weight": 0.05,
@@ -104,7 +105,8 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
     ".agents": {
-        "path": "C:/Users/Owner/.agents",
+        "root": "agents",
+        "relpath": ".",
         "remote": None,
         "surface": "Machine-local skills + guardrails + configs",
         "weight": 0.05,
@@ -112,7 +114,7 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120", "Domain120"],
     },
     "anvil-ci": {
-        "path": "C:/Users/Owner/PROJECTS/founder-mode/.github/workflows",
+        "relpath": "founder-mode/.github/workflows",
         "remote": None,
         "surface": "CI workflows + integration tests",
         "weight": 0.05,
@@ -120,6 +122,18 @@ CANONICAL_HOSTS = {
         "sensitivity_allowed": ["Base120"],
     },
 }
+
+
+def host_fs_path(host_name: str) -> str | None:
+    cfg = CANONICAL_HOSTS.get(host_name)
+    if not cfg:
+        return None
+    if cfg.get("root") == "agents":
+        return str(agents_root())
+    rel = cfg.get("relpath")
+    if not rel:
+        return None
+    return str(projects_root() / rel)
 
 # Weights sum to 1.30; normalize in λ calculation
 
@@ -484,7 +498,7 @@ def validate_receipt(receipt):
 
     if "files" in receipt and receipt["files"]:
         # Verify files exist in source repo
-        source_path = CANONICAL_HOSTS.get(receipt["source_repo"], {}).get("path")
+        source_path = host_fs_path(receipt["source_repo"])
         if source_path:
             for f in receipt["files"]:
                 full_path = os.path.join(source_path, f)
@@ -506,10 +520,10 @@ def validate_receipt(receipt):
     return {"valid": len(errors) == 0, "errors": errors}
 
 
-def scan_local_repos(base_path="C:/Users/Owner/PROJECTS"):
+def scan_local_repos(base_path=None):
     """Scan filesystem for git repos and generate inventory."""
     inventory = []
-    base = Path(base_path)
+    base = Path(base_path) if base_path else projects_root()
 
     if not base.exists():
         return {"error": f"Path not found: {base_path}"}
@@ -594,7 +608,7 @@ def main():
 
     # scan
     scan_parser = subparsers.add_parser("scan", help="Scan local repos")
-    scan_parser.add_argument("--path", default="C:/Users/Owner/PROJECTS")
+    scan_parser.add_argument("--path", default=None, help="Defaults to HUMMBL_PROJECTS_DIR or ~/PROJECTS")
     scan_parser.add_argument("--output", default="inventory.json")
 
     # lambda
@@ -610,7 +624,7 @@ def main():
 
         if args.auto_classify:
             if _HAS_CLASSIFIER:
-                repo_path = CANONICAL_HOSTS.get(args.source_repo, {}).get("path")
+                repo_path = host_fs_path(args.source_repo)
                 if repo_path and os.path.exists(repo_path):
                     classification = _classify_repo(repo_path)
                     detected = classification.get("field", args.field_type)

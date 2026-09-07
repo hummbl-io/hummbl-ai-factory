@@ -126,7 +126,7 @@ class ProposalHarness:
                        author: str,
                        proposal_type: ProposalType,
                        content: str,
-                       from_agent: str = "claude-code") -> Tuple[Path, ProposalMetadata]:
+                       from_agent: str = "hummbl-ai-factory") -> Tuple[Path, ProposalMetadata]:
         """Create a new proposal document.
 
         Args:
@@ -282,7 +282,7 @@ class ProposalHarness:
                            proposal_path: Path,
                            metadata: ProposalMetadata,
                            reviewers: List[str],
-                           from_agent: str = "claude-code") -> bool:
+                           from_agent: str = "hummbl-ai-factory") -> bool:
         """Post to bus requesting peer review.
 
         Args:
@@ -806,7 +806,7 @@ def main():
         help="Command to execute"
     )
     parser.add_argument("--title", help="Proposal title")
-    parser.add_argument("--author", default="claude-code", help="Proposal author")
+    parser.add_argument("--author", default="hummbl-ai-factory", help="Proposal author")
     parser.add_argument("--type", default="adr", help="Proposal type (adr, spec, prd, etc.)")
     parser.add_argument("--path", help="Path to proposal file")
     parser.add_argument("--reviewers", help="Comma-separated list of reviewers")

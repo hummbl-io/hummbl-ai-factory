@@ -2,24 +2,22 @@
 
 ## Project
 
-**hummbl-ai-factory** — HUMMBL fleet component.
+**hummbl-ai-factory** — governed extraction, classification, and simulation-queue
+package. Stdlib-only, Python 3.11+.
+
+Engineering owner: `grok-build`. Operator is OWNER.
 
 ## Scope
 
-- In scope: Core repository features, documentation, tests, and maintenance.
-- Out of scope: Uncoordinated cross-repository modifications or out-of-boundary changes.
-
-## Governance Standards
-
-This repository follows the HUMMBL Repo Standard.
-Canonical reference: `hummbl-io/hummbl-governance/docs/standards/HUMMBL_REPO_STANDARD.md`
-
-- Root governance is model-, provider-, and vendor-neutral.
-- Agent conventions adhere to HUMMBL coordination and verification protocols.
+- In scope: `hummbl_ai_factory/`, `tests/`, `schemas/`, package docs, CI.
+- Out of scope: mutating dirty `.agents` governance, oss explore-audit lanes,
+  deleting founder-mode checkouts.
 
 ## Conventions
 
-- Commit format: Conventional Commits (`feat:`, `fix:`, `chore:`, etc.)
-- Branch naming: `type/agent/short-desc`
-- Verification: Run local tests, linters, and verification checks prior to proposing changes.
-- Never commit credentials, secrets, or runtime tokens.
+- Conventional Commits. Branch: `type/grok-build/short-desc`.
+- No vendor attribution in commit messages.
+- Git author: `grok-build <grok-build@agents.hummbl.io>` for agent commits.
+- Verify: `python -m pytest tests -q` before commit.
+- Paths via `HUMMBL_PROJECTS_DIR` / `HUMMBL_AGENTS_DIR`, never hardcoded machine homes.
+- Never commit credentials or tokens.

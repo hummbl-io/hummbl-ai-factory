@@ -6,9 +6,8 @@ Scan repo metadata and classify into one of 8 fields:
   greenfield, brownfield, yellowfield, redfield, blackfield, whitefield, bluefield, greyfield
 
 Usage:
-  python nexus_field_classifier.py classify --path C:/Users/Owner/PROJECTS/founder-mode
-  python nexus_field_classifier.py batch --base-path C:/Users/Owner/PROJECTS --output classification.json
-  python nexus_field_classifier.py report --classification classification.json
+  python -m hummbl_ai_factory classify classify --path path/to/repo
+  python -m hummbl_ai_factory classify batch --base-path $HUMMBL_PROJECTS_DIR --output classification.json
 
 All stdlib-only. No external dependencies.
 """
@@ -19,6 +18,8 @@ import os
 import re
 import subprocess
 from pathlib import Path
+
+from hummbl_ai_factory.paths import projects_root
 
 
 # =============================================================================
@@ -717,7 +718,7 @@ def main():
     classify_parser.add_argument("--path", required=True)
 
     batch_parser = subparsers.add_parser("batch", help="Classify all repos under a path")
-    batch_parser.add_argument("--base-path", default="C:/Users/Owner/PROJECTS")
+    batch_parser.add_argument("--base-path", default=None, help="Defaults to HUMMBL_PROJECTS_DIR or ~/PROJECTS")
     batch_parser.add_argument("--output", default="field_classification.json")
 
     report_parser = subparsers.add_parser("report", help="Generate report from classification")
@@ -731,7 +732,7 @@ def main():
         print(json.dumps(result, indent=2))
 
     elif args.command == "batch":
-        result = batch_classify(args.base_path, args.output)
+        result = batch_classify(args.base_path or str(projects_root()), args.output)
         print(json.dumps({k: v for k, v in result.items() if k != "results"}, indent=2))
         print(f"\nDetailed results written to: {args.output}")
 
