@@ -1,0 +1,42 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hummbl.io/schemas/ai-factory/simulation-receipt-v0.schema.json",
+  "title": "AI Factory Simulation Receipt",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "job_id",
+    "campaign_id",
+    "lane",
+    "worker_pool",
+    "host",
+    "status",
+    "started_at",
+    "completed_at",
+    "attempt",
+    "artifact_dir",
+    "artifact_manifest",
+    "write_scope",
+    "bus_receipt_posted",
+    "cleanup_state"
+  ],
+  "properties": {
+    "schema_version": { "const": "ai_factory.simulation_receipt.v0" },
+    "job_id": { "type": "string", "pattern": "^sim_[a-z0-9][a-z0-9_-]{7,63}$" },
+    "campaign_id": { "type": "string", "pattern": "^camp_[a-z0-9][a-z0-9_-]{3,63}$" },
+    "lane": { "type": "string", "pattern": "^simulations/[a-z0-9._-]+/[a-z0-9._-]+$" },
+    "worker_pool": { "enum": ["steady_read", "writer_guarded", "gpu_admitted", "surge_burst"] },
+    "host": { "type": "string", "minLength": 1 },
+    "status": { "enum": ["completed", "failed", "blocked", "timed_out", "cancelled"] },
+    "started_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "completed_at": { "type": "string", "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$" },
+    "attempt": { "type": "integer", "minimum": 1 },
+    "artifact_dir": { "type": "string", "minLength": 1 },
+    "artifact_manifest": { "type": "array", "items": { "type": "string", "minLength": 1 } },
+    "write_scope": { "enum": ["read_only", "artifact_only", "scoped_write"] },
+    "bus_receipt_posted": { "type": "boolean" },
+    "cleanup_state": { "enum": ["released", "stale", "cleanup_failed"] },
+    "failure_reason": { "type": ["string", "null"] }
+  }
+}

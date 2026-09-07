@@ -1,22 +1,42 @@
 # HUMMBL AI Factory
 
-## Purpose
+Stdlib-only Python 3.11+ package for governed extraction routing, field
+classification, simulation-queue contracts, proposal harness, and greenfield
+repo templates.
 
-Architecture and operating plans for producing governed AI agents, skills, evaluations, and deployment lanes.
+Owner: `grok-build` (engineering). Operator remains final authority.
+
+## Install
+
+```bash
+pip install -e .
+python -m pytest tests -q
+```
+
+## CLI
+
+```bash
+python -m hummbl_ai_factory extract route --source-repo scavenger-mode --primitive-type fleet_doctrine --maturity alpha
+python -m hummbl_ai_factory classify classify --path path/to/repo
+python -m hummbl_ai_factory greenfield list-templates
+python -m hummbl_ai_factory proposal-loop --status
+```
+
+## Paths
+
+No Anvil-absolute homes in runtime config. Override:
+
+- `HUMMBL_PROJECTS_DIR` (or `PROJECTS_DIR`) — sibling repo root, default `~/PROJECTS`
+- `HUMMBL_AGENTS_DIR` — skills/guardrails root, default `~/.agents`
+
+## Layout
+
+- `hummbl_ai_factory/` — package
+- `schemas/ai_factory/` — simulation job / receipt / lease JSON schemas
+- `tests/` — unittest + pytest
 
 ## Status
 
-Portfolio hygiene baseline created on 2026-05-26 after the 100-repo HUMMBL Gitea expansion.
-
-## Governance
-
-- Maintained under HUMMBL Gitea governance on Anvil.
-- Changes should use branches, pull requests, and bus receipts for consequential updates.
-- Do not add secrets, credentials, private keys, or unreviewed vendor code.
-
-## Next Actions
-
-1. Define the repo owner and maintenance agent.
-2. Add the canonical source-of-truth note if this repo mirrors another surface.
-3. Add tests or validation fixtures before any runtime code lands.
-4. Re-run portfolio scoring after the first substantive implementation pass.
+Restored 2026-09-07 from archived `hummbl-io/founder-mode` services after the
+GitHub checkout lost its `.py` sources. Engineered as a portable package on
+`type/grok-build/restore-ai-factory-sources`.

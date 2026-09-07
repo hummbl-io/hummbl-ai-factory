@@ -1,0 +1,112 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://hummbl.io/schemas/ai-factory/simulation-job-v0.schema.json",
+  "title": "AI Factory Simulation Job",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "schema_version",
+    "job_id",
+    "campaign_id",
+    "lane",
+    "scenario_id",
+    "priority",
+    "worker_pool",
+    "requested_by",
+    "repo_scope",
+    "inputs",
+    "outputs",
+    "budget",
+    "retry_policy",
+    "governance",
+    "observability"
+  ],
+  "properties": {
+    "schema_version": { "const": "ai_factory.simulation_job.v0" },
+    "job_id": { "type": "string", "pattern": "^sim_[a-z0-9][a-z0-9_-]{7,63}$" },
+    "campaign_id": { "type": "string", "pattern": "^camp_[a-z0-9][a-z0-9_-]{3,63}$" },
+    "lane": { "type": "string", "pattern": "^simulations/[a-z0-9._-]+/[a-z0-9._-]+$" },
+    "scenario_id": { "type": "string", "minLength": 1 },
+    "priority": { "enum": ["low", "normal", "high"] },
+    "worker_pool": { "enum": ["steady_read", "writer_guarded", "gpu_admitted", "surge_burst"] },
+    "executor_hint": { "type": ["string", "null"], "minLength": 1 },
+    "requested_by": { "type": "string", "minLength": 1 },
+    "repo_scope": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["repo", "worktree", "write_scope"],
+      "properties": {
+        "repo": { "type": "string", "minLength": 1 },
+        "worktree": { "type": ["string", "null"] },
+        "write_scope": { "enum": ["read_only", "artifact_only", "scoped_write"] }
+      }
+    },
+    "inputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["prompt_pack", "scenario_packet", "model_route", "artifacts_in"],
+      "properties": {
+        "prompt_pack": { "type": "string", "minLength": 1 },
+        "scenario_packet": { "type": "string", "minLength": 1 },
+        "model_route": { "type": "string", "minLength": 1 },
+        "artifacts_in": { "type": "array", "items": { "type": "string", "minLength": 1 } }
+      }
+    },
+    "outputs": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["artifact_dir", "required_receipts"],
+      "properties": {
+        "artifact_dir": { "type": "string", "minLength": 1 },
+        "required_receipts": {
+          "type": "array",
+          "items": { "enum": ["completion_receipt", "closeout_bus_receipt", "artifact_manifest", "write_lease_release"] },
+          "minItems": 1,
+          "uniqueItems": true
+        }
+      }
+    },
+    "budget": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["ttl_minutes", "max_tokens", "max_usd"],
+      "properties": {
+        "ttl_minutes": { "type": "integer", "minimum": 1 },
+        "max_tokens": { "type": "integer", "minimum": 1 },
+        "max_usd": { "type": "number", "minimum": 0 }
+      }
+    },
+    "retry_policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["max_attempts", "retryable_failures"],
+      "properties": {
+        "max_attempts": { "type": "integer", "minimum": 1 },
+        "retryable_failures": {
+          "type": "array",
+          "items": { "enum": ["transient_tool_error", "transient_network_error", "timeout", "worker_preempted", "host_yellow_freeze"] },
+          "uniqueItems": true
+        }
+      }
+    },
+    "governance": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["owner", "escalation_target", "requires_human_gate"],
+      "properties": {
+        "owner": { "type": "string", "minLength": 1 },
+        "escalation_target": { "type": "string", "minLength": 1 },
+        "requires_human_gate": { "type": "boolean" }
+      }
+    },
+    "observability": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["heartbeat_seconds", "progress_receipt_interval_seconds"],
+      "properties": {
+        "heartbeat_seconds": { "type": "integer", "minimum": 1 },
+        "progress_receipt_interval_seconds": { "type": "integer", "minimum": 1 }
+      }
+    }
+  }
+}

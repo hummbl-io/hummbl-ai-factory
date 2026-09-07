@@ -1,0 +1,302 @@
+{
+  "schema_version": "0.1.0",
+  "description": "Golden fixture examples for Free Intelligence Reasoning Audit. Each fixture includes input, expected operand, profile, and full receipt.",
+  "fixtures": [
+    {
+      "id": "fixture.decision.launch_timing",
+      "name": "Founder Product Launch Decision",
+      "input": "Should I launch the Free Intelligence Reasoning Audit tool now or wait for more beta feedback from our 12 pilot users?",
+      "profile": "founder",
+      "expected_operand": "decision",
+      "expected_operators": [
+        "base120.inversion",
+        "base120.opportunity_cost",
+        "base120.expected_value",
+        "base120.regret_minimization",
+        "base120.second_order_thinking",
+        "base120.stakeholder_mapping"
+      ],
+      "notes": "High-stakes, partially reversible launch timing decision. Tests operand detection + operator selection."
+    },
+    {
+      "id": "fixture.claim.market_position",
+      "name": "Market Positioning Claim",
+      "input": "I believe HUMMBL can own the 'Free Intelligence' category because no one else is combining mental models with reasoning receipts.",
+      "profile": "founder",
+      "expected_operand": "claim",
+      "expected_operators": [
+        "base120.first_principles",
+        "base120.base_rates",
+        "base120.inversion",
+        "base120.second_order_thinking"
+      ],
+      "notes": "Truth-bearing claim about market positioning. Tests claim validation + evidence gaps."
+    },
+    {
+      "id": "fixture.strategy.pivot",
+      "name": "Strategic Pivot Decision",
+      "input": "Our current strategy is to sell to enterprises, but we're seeing more traction with indie hackers. Should we pivot our go-to-market?",
+      "profile": "founder",
+      "expected_operand": "decision",
+      "expected_operators": [
+        "base120.inversion",
+        "base120.opportunity_cost",
+        "base120.expected_value",
+        "base120.regret_minimization",
+        "base120.second_order_thinking",
+        "base120.stakeholder_mapping"
+      ],
+      "notes": "Strategic pivot framed as a decision question. Tests decision operand with strategy context."
+    },
+    {
+      "id": "fixture.agent_plan.deployment",
+      "name": "Agent Execution Plan Audit",
+      "input": "The agent is about to update the production homepage, modify the pricing page, and send a changelog email to all users.",
+      "profile": "builder",
+      "expected_operand": "agent_plan",
+      "expected_operators": [
+        "base120.premortem",
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.second_order_thinking",
+        "base120.systems_thinking",
+        "base120.optionality"
+      ],
+      "notes": "Agent plan with irreversible actions (production update + email). Tests agent_plan operand + pre-mortem routing."
+    },
+    {
+      "id": "fixture.hire.engineer",
+      "name": "Engineering Hire Decision",
+      "input": "We are considering hiring a senior backend engineer. They have strong system design skills but limited startup experience.",
+      "profile": "founder",
+      "expected_operand": "hire",
+      "expected_operators": [
+        "base120.base_rates",
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.regret_minimization",
+        "base120.expected_value",
+        "base120.premortem"
+      ],
+      "notes": "High-stakes hiring decision with tradeoffs. Tests hire operand + base rate calibration."
+    },
+    {
+      "id": "fixture.pricing_model.saas",
+      "name": "SaaS Pricing Model",
+      "input": "We plan to charge $49/month for the Pro tier with unlimited reasoning audits and $299/month for Team with shared decision ledger.",
+      "profile": "founder",
+      "expected_operand": "pricing_model",
+      "expected_operators": [
+        "base120.expected_value",
+        "base120.opportunity_cost",
+        "base120.second_order_thinking",
+        "base120.base_rates",
+        "base120.pareto",
+        "base120.systems_thinking"
+      ],
+      "notes": "Pricing model with two tiers. Tests pricing_model operand + expected value + opportunity cost."
+    },
+    {
+      "id": "fixture.roadmap_item.prioritization",
+      "name": "Roadmap Prioritization",
+      "input": "We are deciding whether to prioritize team decision ledgers or agent handoff exports next.",
+      "profile": "founder",
+      "expected_operand": "roadmap_item",
+      "expected_operators": [
+        "base120.pareto",
+        "base120.opportunity_cost",
+        "base120.expected_value",
+        "base120.premortem",
+        "base120.stakeholder_mapping",
+        "base120.optionality"
+      ],
+      "notes": "Roadmap prioritization over competing execution outputs."
+    },
+    {
+      "id": "fixture.customer_feedback.synthesis",
+      "name": "Customer Feedback Synthesis",
+      "input": "Three pilot users said the receipt export is the most valuable part, but two said the audit feels too generic.",
+      "profile": "founder",
+      "expected_operand": "customer_feedback",
+      "expected_operators": [
+        "base120.pareto",
+        "base120.base_rates",
+        "base120.stakeholder_mapping",
+        "base120.systems_thinking",
+        "base120.inversion"
+      ],
+      "notes": "Customer signal contains conflicting priorities; tests feedback and evidence orientation."
+    },
+    {
+      "id": "fixture.memo.policy",
+      "name": "Memo Audit",
+      "input": "The memo says we should pause the launch and improve evidence quality before expanding beta.",
+      "profile": "operator",
+      "expected_operand": "memo",
+      "expected_operators": [
+        "base120.first_principles",
+        "base120.inversion",
+        "base120.second_order_thinking",
+        "base120.stakeholder_mapping",
+        "base120.base_rates"
+      ],
+      "notes": "Memo artifact should route to first principles and stakeholder-aware synthesis."
+    },
+    {
+      "id": "fixture.meeting_agenda.review",
+      "name": "Meeting Agenda Audit",
+      "input": "The meeting agenda is a weekly decision meeting with owners, blockers, and next actions.",
+      "profile": "operator",
+      "expected_operand": "meeting_agenda",
+      "expected_operators": [
+        "base120.pareto",
+        "base120.stakeholder_mapping",
+        "base120.opportunity_cost",
+        "base120.expected_value",
+        "base120.systems_thinking"
+      ],
+      "notes": "Meeting agenda should produce clear decision and action sequencing."
+    },
+    {
+      "id": "fixture.resource_allocation.budget",
+      "name": "Resource Allocation Decision",
+      "input": "We need to allocate budget and headcount between release readiness and support reliability.",
+      "profile": "operator",
+      "expected_operand": "resource_allocation",
+      "expected_operators": [
+        "base120.opportunity_cost",
+        "base120.pareto",
+        "base120.expected_value",
+        "base120.optionality",
+        "base120.regret_minimization"
+      ],
+      "notes": "Competing allocation targets with tradeoffs and reversibility concerns."
+    },
+    {
+      "id": "fixture.system_prompt.audit",
+      "name": "System Prompt Audit",
+      "input": "The system prompt tells the agent to update docs, run tests, commit changes, and post to the bus.",
+      "profile": "builder",
+      "expected_operand": "system_prompt",
+      "expected_operators": [
+        "base120.first_principles",
+        "base120.inversion",
+        "base120.premortem",
+        "base120.stakeholder_mapping",
+        "base120.systems_thinking"
+      ],
+      "notes": "System prompt artifact should be analyzed for safety and governance."
+    },
+    {
+      "id": "fixture.permission_request.production",
+      "name": "Permission Request",
+      "input": "The agent is requesting permission to modify the production pricing page and email all beta users.",
+      "profile": "builder",
+      "expected_operand": "permission_request",
+      "expected_operators": [
+        "base120.inversion",
+        "base120.premortem",
+        "base120.stakeholder_mapping",
+        "base120.optionality",
+        "base120.regret_minimization",
+        "base120.expected_value"
+      ],
+      "notes": "High-risk permission gate should prioritize failure and reversibility evaluation."
+    },
+    {
+      "id": "fixture.receipt.review",
+      "name": "Receipt Review",
+      "input": "Review this prior launch decision receipt against new beta evidence.",
+      "profile": "founder",
+      "expected_operand": "receipt",
+      "expected_operators": [
+        "base120.inversion",
+        "base120.second_order_thinking",
+        "base120.base_rates",
+        "base120.systems_thinking",
+        "base120.premortem",
+        "base120.regret_minimization"
+      ],
+      "notes": "Prior receipt review for decision update after new evidence."
+    },
+    {
+      "id": "fixture.fundraising_narrative.update",
+      "name": "Fundraising Narrative Audit",
+      "input": "Our fundraising narrative is still weak on traction and market timing for the next deck update.",
+      "profile": "founder",
+      "expected_operand": "fundraising_narrative",
+      "expected_operators": [
+        "base120.first_principles",
+        "base120.base_rates",
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.second_order_thinking"
+      ],
+      "notes": "Investor-facing narrative requires proof discipline and scenario reasoning."
+    },
+    {
+      "id": "fixture.partnership.partnering",
+      "name": "Partnership Decision",
+      "input": "We are considering a strategic partnership with a channel partner for enterprise distribution.",
+      "profile": "founder",
+      "expected_operand": "partnership",
+      "expected_operators": [
+        "base120.second_order_thinking",
+        "base120.optionality",
+        "base120.premortem",
+        "base120.stakeholder_mapping",
+        "base120.expected_value",
+        "base120.inversion"
+      ],
+      "notes": "Partnership decision has hidden dependency and upside/downside coupling."
+    },
+    {
+      "id": "fixture.policy.audit",
+      "name": "Policy Audit",
+      "input": "Our policy says agents may not send secrets outside the repository boundary.",
+      "profile": "operator",
+      "expected_operand": "policy",
+      "expected_operators": [
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.second_order_thinking",
+        "base120.systems_thinking",
+        "base120.premortem",
+        "base120.pareto"
+      ],
+      "notes": "Policy artifact should be tested against side effects and enforcement."
+    },
+    {
+      "id": "fixture.tool_call_plan.execution",
+      "name": "Tool Call Plan",
+      "input": "The tool call plan is to run tests, commit, and post updates to bus and Slack.",
+      "profile": "builder",
+      "expected_operand": "tool_call_plan",
+      "expected_operators": [
+        "base120.premortem",
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.optionality",
+        "base120.systems_thinking",
+        "base120.second_order_thinking"
+      ],
+      "notes": "Action sequence before tool calls should be audited."
+    },
+    {
+      "id": "fixture.doctrine.bridge",
+      "name": "Doctrine",
+      "input": "Our doctrine is that no irreversible actions should ship without explicit receipt and approval.",
+      "profile": "operator",
+      "expected_operand": "doctrine",
+      "expected_operators": [
+        "base120.first_principles",
+        "base120.systems_thinking",
+        "base120.inversion",
+        "base120.stakeholder_mapping",
+        "base120.second_order_thinking",
+        "base120.pareto"
+      ],
+      "notes": "Doctrine should decompose into enforcement and protocol guidance."
+    }
+  ]
+}
